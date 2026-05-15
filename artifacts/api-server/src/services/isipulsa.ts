@@ -66,9 +66,8 @@ export function apiOrder(params: Record<string, string>, auth?: { username: stri
   return apiCall("/api/v2/order", params, auth);
 }
 
-export async function doLogin(username: string, password: string): Promise<{ success: boolean; username?: string; token?: string; message?: string }> {
-  const res = await apiCall("/api/v2/login", { username, password });
-  if (!res.success) return { success: false, message: (res.message as string) || "Login gagal" };
+function extractToken(res: Record<string, unknown>, username: string): { success: true; username: string; token: string } | null {
+  const results = res.results as Record<string, unknown> | undefined;
   const token =
     (res.auth_token as string) ||
     (res.token as string) ||
@@ -77,11 +76,61 @@ export async function doLogin(username: string, password: string): Promise<{ suc
     ((res.user as Record<string, string>)?.token) ||
     ((res.data as Record<string, string>)?.auth_token) ||
     ((res.data as Record<string, string>)?.token) ||
+    (results?.auth_token as string) ||
+    (results?.token as string) ||
+    (results?.access_token as string) ||
     null;
-  if (!token) {
+  if (!token) return null;
+  const uname = (res.username as string) || (results?.username as string) || username;
+  return { success: true, username: uname, token };
+}
+
+export async function doLogin(
+  username: string,
+  password: string
+): Promise<
+  | { success: true; username: string; token: string }
+  | { success: false; message: string }
+  | { needsOtp: true; otpSentTo: string; _username: string; _password: string }
+> {
+  const res = await apiCall("/api/v2/login", { username, password });
+  if (!res.success) return { success: false, message: (res.message as string) || "Login gagal" };
+
+  // Check if OTP is required
+  const results = res.results as Record<string, unknown> | undefined;
+  if (results?.otp) {
+    const otpSentTo = (results.otp_value as string) || (results.otp as string);
+    return { needsOtp: true, otpSentTo, _username: username, _password: password };
+  }
+
+  const extracted = extractToken(res, username);
+  if (!extracted) {
     return { success: false, message: "Login berhasil tapi token tidak ditemukan. Response: " + JSON.stringify(res).slice(0, 200) };
   }
-  return { success: true, username: (res.username as string) || username, token };
+  return extracted;
+}
+
+export async function doVerifyOtp(
+  username: string,
+  password: string,
+  otp: string
+): Promise<{ success: true; username: string; token: string } | { success: false; message: string }> {
+  // Try sending OTP back to the same login endpoint with otp param
+  const res = await apiCall("/api/v2/login", { username, password, otp });
+  if (!res.success) return { success: false, message: (res.message as string) || "Verifikasi OTP gagal" };
+
+  const extracted = extractToken(res, username);
+  if (!extracted) {
+    // Fallback: try dedicated verify endpoint
+    try {
+      const res2 = await apiCall("/api/v2/verify_otp", { username, otp });
+      if (!res2.success) return { success: false, message: (res2.message as string) || "OTP tidak valid" };
+      const ext2 = extractToken(res2, username);
+      if (ext2) return ext2;
+    } catch {}
+    return { success: false, message: "OTP terkirim tapi token tidak ditemukan. Response: " + JSON.stringify(res).slice(0, 200) };
+  }
+  return extracted;
 }
 
 export async function getValidators(): Promise<{ name: string; regex: string | null }[]> {

@@ -3,7 +3,7 @@ import { Boom } from "@hapi/boom";
 import { logger } from "../lib/logger.js";
 import { loadSettings } from "./settings.js";
 import { loadCatalog, loadUsers, saveUsers, guessOperator } from "./catalog.js";
-import { apiGet, apiOrder, doLogin, getValidators, detectOperator } from "./isipulsa.js";
+import { apiGet, apiOrder, doLogin, doVerifyOtp, getValidators, detectOperator } from "./isipulsa.js";
 import path from "path";
 import { fileURLToPath } from "url";
 import qrcode from "qrcode";
@@ -85,14 +85,52 @@ async function handleSession(
       delete userState[sender];
       return void reply("❎ Login dibatalkan.");
     }
-    delete userState[sender];
     await reply("⏳ Mencoba login ke isipulsa...");
     try {
       const result = await doLogin(session.lpUser as string, t);
+      if ("needsOtp" in result && result.needsOtp) {
+        // OTP required — move to OTP step
+        session.step = "loginpulsa_otp";
+        session.lpPass = t;
+        return void reply(
+          `📧 *OTP Diperlukan*\n\n` +
+          `Kode OTP telah dikirim ke: *${result.otpSentTo}*\n\n` +
+          `Masukkan kode OTP yang kamu terima:\n_Ketik batal untuk membatalkan_`
+        );
+      }
+      delete userState[sender];
       if (!result.success) return void reply(`❌ *Login Gagal*\n${result.message}`);
       const users = loadUsers();
       const jidKey = sender.split("@")[0].split(":")[0];
-      users[jidKey] = { username: result.username!, token: result.token!, loginAt: new Date().toISOString() };
+      users[jidKey] = { username: result.username, token: result.token, loginAt: new Date().toISOString() };
+      saveUsers(users);
+      return void reply(
+        `✅ *Login Berhasil!*\n\n` +
+        `👤 Username: *${result.username}*\n` +
+        `🔑 Token tersimpan\n\n` +
+        `• *.saldoku* — cek saldo\n• *.beli <nomor> <kode>* — beli paket\n• *.listpaket* — lihat paket`
+      );
+    } catch (e: unknown) {
+      delete userState[sender];
+      return void reply(`❌ Error: ${(e as Error).message}`);
+    }
+  }
+
+  if (step === "loginpulsa_otp") {
+    const t = text.trim();
+    if (["batal", "cancel"].includes(t.toLowerCase())) {
+      delete userState[sender];
+      return void reply("❎ Login dibatalkan.");
+    }
+    if (!/^\d{4,8}$/.test(t)) return void reply("⚠️ OTP harus berupa angka (4-8 digit). Coba lagi atau ketik *batal*:");
+    delete userState[sender];
+    await reply("⏳ Memverifikasi OTP...");
+    try {
+      const result = await doVerifyOtp(session.lpUser as string, session.lpPass as string, t);
+      if (!result.success) return void reply(`❌ *OTP Gagal*\n${result.message}`);
+      const users = loadUsers();
+      const jidKey = sender.split("@")[0].split(":")[0];
+      users[jidKey] = { username: result.username, token: result.token, loginAt: new Date().toISOString() };
       saveUsers(users);
       return void reply(
         `✅ *Login Berhasil!*\n\n` +
