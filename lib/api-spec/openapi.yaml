@@ -3,20 +3,29 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: WhatsApp Bot Pulsa API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: bot
+    description: WhatsApp bot operations
+  - name: catalog
+    description: Pulsa catalog management
+  - name: transactions
+    description: Transaction history
+  - name: settings
+    description: Bot settings and credentials
+  - name: stats
+    description: Dashboard statistics
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +33,255 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /bot/status:
+    get:
+      operationId: getBotStatus
+      tags: [bot]
+      summary: Get WhatsApp bot connection status and QR code
+      responses:
+        "200":
+          description: Bot status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotStatus"
+
+  /bot/logout:
+    post:
+      operationId: logoutBot
+      tags: [bot]
+      summary: Logout WhatsApp bot session
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionResult"
+
+  /bot/restart:
+    post:
+      operationId: restartBot
+      tags: [bot]
+      summary: Restart WhatsApp bot
+      responses:
+        "200":
+          description: Restarted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionResult"
+
+  /catalog:
+    get:
+      operationId: listCatalog
+      tags: [catalog]
+      summary: List all paket in catalog
+      parameters:
+        - in: query
+          name: operator
+          schema:
+            type: string
+          required: false
+          description: Filter by operator
+      responses:
+        "200":
+          description: Catalog list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CatalogItem"
+    post:
+      operationId: addCatalogItem
+      tags: [catalog]
+      summary: Add a new paket to catalog
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogItemInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogItem"
+
+  /catalog/{kode}:
+    get:
+      operationId: getCatalogItem
+      tags: [catalog]
+      summary: Get single catalog item
+      parameters:
+        - in: path
+          name: kode
+          schema:
+            type: string
+          required: true
+      responses:
+        "200":
+          description: Catalog item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogItem"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateCatalogItem
+      tags: [catalog]
+      summary: Update catalog item (e.g. harga)
+      parameters:
+        - in: path
+          name: kode
+          schema:
+            type: string
+          required: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogItemUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogItem"
+    delete:
+      operationId: deleteCatalogItem
+      tags: [catalog]
+      summary: Delete catalog item
+      parameters:
+        - in: path
+          name: kode
+          schema:
+            type: string
+          required: true
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionResult"
+
+  /catalog/import:
+    post:
+      operationId: importCatalog
+      tags: [catalog]
+      summary: Bulk import catalog from isipulsa JSON
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportCatalogInput"
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+
+  /transactions:
+    get:
+      operationId: listTransactions
+      tags: [transactions]
+      summary: List recent transactions
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+          required: false
+      responses:
+        "200":
+          description: Transactions list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionList"
+
+  /settings:
+    get:
+      operationId: getSettings
+      tags: [settings]
+      summary: Get current bot settings (masked credentials)
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotSettings"
+    patch:
+      operationId: updateSettings
+      tags: [settings]
+      summary: Update bot settings / isipulsa credentials
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BotSettingsUpdate"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotSettings"
+
+  /stats:
+    get:
+      operationId: getStats
+      tags: [stats]
+      summary: Dashboard summary stats
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /isipulsa/balance:
+    get:
+      operationId: getIsipulsaBalance
+      tags: [settings]
+      summary: Get current isipulsa account balance
+      responses:
+        "200":
+          description: Balance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IsipulsaBalance"
+
+  /isipulsa/validators:
+    get:
+      operationId: getValidators
+      tags: [catalog]
+      summary: Get operator validators from isipulsa
+      responses:
+        "200":
+          description: Validators list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OperatorValidator"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +289,210 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    BotStatus:
+      type: object
+      properties:
+        connected:
+          type: boolean
+        state:
+          type: string
+          description: "open | connecting | close"
+        qr:
+          type: ["string", "null"]
+          description: QR code as data URL (base64 PNG)
+        phone:
+          type: ["string", "null"]
+          description: Connected phone number
+        name:
+          type: ["string", "null"]
+          description: WhatsApp account name
+        uptime:
+          type: ["integer", "null"]
+          description: Bot uptime in seconds
+      required: [connected, state]
+
+    ActionResult:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+      required: [success, message]
+
+    CatalogItem:
+      type: object
+      properties:
+        kode:
+          type: string
+        voucherId:
+          type: string
+        nama:
+          type: string
+        harga:
+          type: integer
+        operator:
+          type: string
+        createdAt:
+          type: string
+      required: [kode, voucherId, nama, harga, operator]
+
+    CatalogItemInput:
+      type: object
+      properties:
+        kode:
+          type: string
+        voucherId:
+          type: string
+        nama:
+          type: string
+        harga:
+          type: integer
+        operator:
+          type: string
+      required: [kode, voucherId, nama, harga]
+
+    CatalogItemUpdate:
+      type: object
+      properties:
+        harga:
+          type: integer
+        nama:
+          type: string
+        voucherId:
+          type: string
+
+    ImportCatalogInput:
+      type: object
+      properties:
+        json:
+          type: string
+          description: Raw JSON string from isipulsa app
+      required: [json]
+
+    ImportResult:
+      type: object
+      properties:
+        added:
+          type: integer
+        skipped:
+          type: integer
+        items:
+          type: array
+          items:
+            type: string
+      required: [added, skipped, items]
+
+    Transaction:
+      type: object
+      properties:
+        id:
+          type: ["string", "null"]
+        voucher_name:
+          type: string
+        voucher_id:
+          type: ["string", "null"]
+        phone:
+          type: string
+        price_str:
+          type: string
+        date:
+          type: string
+        is_success:
+          type: boolean
+        is_in_process:
+          type: boolean
+        is_refund:
+          type: boolean
+      required: [phone, price_str, date, is_success, is_in_process, is_refund, voucher_name]
+
+    TransactionList:
+      type: object
+      properties:
+        total:
+          type: ["integer", "null"]
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/Transaction"
+      required: [results]
+
+    BotSettings:
+      type: object
+      properties:
+        isipulsaUsername:
+          type: string
+        isipulsaTokenMasked:
+          type: string
+          description: Masked token
+        ownerNumber:
+          type: string
+        botName:
+          type: string
+        appVersionCode:
+          type: string
+      required: [isipulsaUsername, ownerNumber, botName]
+
+    BotSettingsUpdate:
+      type: object
+      properties:
+        isipulsaUsername:
+          type: string
+        isipulsaToken:
+          type: string
+        ownerNumber:
+          type: string
+        botName:
+          type: string
+        appVersionCode:
+          type: string
+
+    DashboardStats:
+      type: object
+      properties:
+        totalPaket:
+          type: integer
+        totalOperators:
+          type: integer
+        recentTransactions:
+          type: integer
+        successfulTransactions:
+          type: integer
+        botConnected:
+          type: boolean
+        operatorBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorCount"
+      required: [totalPaket, totalOperators, recentTransactions, successfulTransactions, botConnected, operatorBreakdown]
+
+    OperatorCount:
+      type: object
+      properties:
+        operator:
+          type: string
+        count:
+          type: integer
+      required: [operator, count]
+
+    IsipulsaBalance:
+      type: object
+      properties:
+        username:
+          type: string
+        balance:
+          type: ["integer", "null"]
+        balance_str:
+          type: string
+      required: [username, balance_str]
+
+    OperatorValidator:
+      type: object
+      properties:
+        name:
+          type: string
+        regex:
+          type: ["string", "null"]
+      required: [name]

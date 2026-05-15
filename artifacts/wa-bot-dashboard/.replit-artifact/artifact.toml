@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "WhatsApp Bot Dashboard"
+version = "1.0.0"
+id = "artifacts/wa-bot-dashboard"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 23374
+
+[services.development]
+run = "pnpm --filter @workspace/wa-bot-dashboard run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/wa-bot-dashboard", "run", "build" ]
+publicDir = "artifacts/wa-bot-dashboard/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23374"
+BASE_PATH = "/"
